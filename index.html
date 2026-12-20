@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#122a32">
+    <meta name="description" content="A calm, cautious heads-up when a train connection may be at risk.">
+    <title>Fog Mode — make your connection</title>
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="risk.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Fog Mode home"><span class="brand-mark">F</span> fog mode</a>
+      <span class="top-note"><span class="pulse"></span> Your journey, without the guesswork</span>
+    </header>
+
+    <main class="shell">
+      <section class="intro">
+        <p class="eyebrow">A little more certainty on the way home</p>
+        <h1>Make the connection.<br><span>Not the guesswork.</span></h1>
+        <p class="intro-copy">Tell us about your two trains. We’ll help you spot when a delay could put the change at risk—and what you could catch instead.</p>
+      </section>
+
+      <section class="trip-card" aria-labelledby="trip-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Your journey</p>
+            <h2 id="trip-title">Plan your connection</h2>
+          </div>
+          <button type="button" class="text-button" id="demo-button">Load a demo trip <span aria-hidden="true">↗</span></button>
+        </div>
+        <form id="trip-form">
+          <div class="leg-grid">
+            <fieldset class="leg">
+              <legend><span class="step-number">1</span> First train</legend>
+              <label>Train or route name
+                <input id="first-train" name="firstTrain" placeholder="e.g. 18:12 from Central" required maxlength="80">
+              </label>
+              <label>Scheduled arrival at your change
+                <input id="first-arrival" name="firstArrivalAt" type="datetime-local" required>
+              </label>
+            </fieldset>
+            <fieldset class="leg">
+              <legend><span class="step-number">2</span> Connecting train</legend>
+              <label>Train or route name
+                <input id="second-train" name="secondTrain" placeholder="e.g. 19:03 to Riverside" required maxlength="80">
+              </label>
+              <label>Scheduled departure
+                <input id="connection-departure" name="connectionDepartureAt" type="datetime-local" required>
+              </label>
+            </fieldset>
+          </div>
+          <div class="settings-grid">
+            <label>Time to change platforms
+              <span class="input-with-unit"><input id="transfer-buffer" name="transferBufferMinutes" type="number" min="0" max="90" value="10" required><span>minutes</span></span>
+              <small>Allow extra time for your station and walking pace.</small>
+            </label>
+            <div class="next-service">
+              <p class="field-title">If you miss it, what’s next?</p>
+              <div class="next-service-fields">
+                <label class="sr-only" for="next-service-name">Next service name</label>
+                <input id="next-service-name" name="nextServiceName" placeholder="Next service (optional)" maxlength="80">
+                <label class="sr-only" for="next-service-departure">Next service departure</label>
+                <input id="next-service-departure" name="nextServiceDepartureAt" type="datetime-local" aria-label="Next service departure (optional)">
+              </div>
+              <small>A backup option to keep in mind.</small>
+            </div>
+          </div>
+          <div class="form-actions">
+            <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+            <button type="submit" class="primary-button">Check my connection <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </section>
+
+      <section class="updates-card" aria-labelledby="updates-title">
+        <div>
+          <p class="eyebrow">Train update</p>
+          <h2 id="updates-title">What have you heard?</h2>
+          <p class="muted">Updates can be patchy. Fog Mode won’t call a connection safe when information is missing or out of date.</p>
+        </div>
+        <div class="update-controls">
+          <label>First train is running
+            <span class="input-with-unit"><input id="delay-minutes" type="number" min="0" max="360" value="0"><span>minutes late</span></span>
+          </label>
+          <label>Update freshness
+            <select id="update-freshness">
+              <option value="fresh">Just checked</option>
+              <option value="stale">More than 10 minutes old</option>
+              <option value="missing">No recent update</option>
+            </select>
+          </label>
+          <button id="check-update" class="secondary-button" type="button">Assess connection</button>
+        </div>
+      </section>
+
+      <section id="result-card" class="result-card result-empty" aria-labelledby="result-title" aria-live="polite">
+        <div class="result-icon" id="result-icon" aria-hidden="true">···</div>
+        <div class="result-body">
+          <p class="eyebrow">Connection outlook</p>
+          <h2 id="result-title">Your journey is ready to check</h2>
+          <p id="result-explanation" class="muted">Add both trains above, then assess an update to see how much time you may have to change.</p>
+          <p id="result-detail" class="result-detail"></p>
+          <div id="next-service" class="backup hidden"></div>
+        </div>
+      </section>
+
+      <details class="cloud-settings">
+        <summary>Connect an AWS demo backend <span class="optional">(optional)</span></summary>
+        <p>Paste the API URL from your SAM deployment to save trips and send update assessments to AWS. This prototype does not connect to a live rail-data provider.</p>
+        <label for="api-url">HTTP API base URL</label>
+        <div class="cloud-row">
+          <input id="api-url" type="url" placeholder="https://abc123.execute-api.region.amazonaws.com">
+          <button id="save-api" type="button" class="secondary-button">Save URL</button>
+        </div>
+        <p id="cloud-message" class="form-message" role="status"></p>
+      </details>
+
+      <footer>
+        <span>Fog Mode is a guide, not a live railway feed.</span>
+        <span>Always check station announcements and train staff.</span>
+      </footer>
+    </main>
+  </body>
+</html>

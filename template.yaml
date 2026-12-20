@@ -1,0 +1,158 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Fog Mode train-connection risk demo backend
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 15
+    MemorySize: 128
+
+Resources:
+  TripsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: tripId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: tripId
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+
+  ConnectionAlerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: Fog Mode connection alerts
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: tripId
+          AttributeType: S
+        - AttributeName: sentAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: tripId
+          KeyType: HASH
+        - AttributeName: sentAt
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  FogModeApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowHeaders:
+          - content-type
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - OPTIONS
+
+  TripsApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: backend/api.handler
+      Environment:
+        Variables:
+          TRIPS_TABLE: !Ref TripsTable
+          ALERTS_TABLE: !Ref AlertsTable
+          ALERTS_TOPIC_ARN: !Ref ConnectionAlerts
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TripsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ConnectionAlerts.TopicName
+      Events:
+        CreateTrip:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeApi
+            Path: /trips
+            Method: POST
+        GetTrip:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeApi
+            Path: /trips/{tripId}
+            Method: GET
+        UpdateTrip:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeApi
+            Path: /trips/{tripId}/updates
+            Method: PUT
+        ListAlerts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeApi
+            Path: /trips/{tripId}/alerts
+            Method: GET
+
+  AlertStoreFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: backend/alert-store.handler
+      Environment:
+        Variables:
+          ALERTS_TABLE: !Ref AlertsTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+      Events:
+        SnsAlerts:
+          Type: SNS
+          Properties:
+            Topic: !Ref ConnectionAlerts
+
+  RiskCheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: backend/risk-check.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          TRIPS_TABLE: !Ref TripsTable
+          ALERTS_TOPIC_ARN: !Ref ConnectionAlerts
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TripsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ConnectionAlerts.TopicName
+      Events:
+        EveryFiveMinutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Enabled: true
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the HTTP API (paste this into Fog Mode's optional AWS settings)
+    Value: !Sub "https://${FogModeApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
+  TripsTableName:
+    Description: DynamoDB table containing demo trips and latest assessments
+    Value: !Ref TripsTable
+  AlertsTopicArn:
+    Description: SNS topic; subscribe an email or SMS destination after deployment
+    Value: !Ref ConnectionAlerts
+  AlertsTableName:
+    Description: DynamoDB table storing delivered SNS alert records per trip
+    Value: !Ref AlertsTable
